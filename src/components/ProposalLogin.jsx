@@ -42,7 +42,7 @@ export default function ProposalLogin({ onLoginSuccess, onBack }) {
       console.error('Erro de autenticação:', err);
       let msg = err.message || 'Falha ao autenticar';
       if (msg.includes('Email not confirmed')) {
-        msg = 'Seu usuário existe, mas o Supabase exige confirmação de e-mail. Para liberar o login imediato: no painel do Supabase, vá em Authentication > Users e clique nos 3 pontinhos ao lado de Gouloalex@gmail.com > "Confirm user" (ou em Providers > Email e desative "Confirm email").';
+        msg = `Seu usuário existe, mas o e-mail (${email}) ainda não foi confirmado. Verifique sua caixa de entrada/spam ou libere no painel do Supabase em Authentication > Users > "Confirm user" (ou desative "Confirm email" em Providers > Email).`;
       } else if (msg.includes('Invalid login credentials')) {
         msg = 'E-mail ou senha incorretos.';
       } else if (msg.includes('Password should be at least')) {

@@ -17,8 +17,7 @@ import {
   Mail,
   Eye,
   EyeOff,
-  Code,
-  ExternalLink,
+  Shield,
   ShieldCheck,
   CheckCircle2,
   X
@@ -27,9 +26,9 @@ import {
   listarEquipe,
   alterarSenhaConsultor,
   atualizarNomeConsultor,
+  alterarNivelConsultor,
   excluirConsultor
 } from '../lib/auth';
-import { EQUIPE_SQL_SCRIPT } from '../lib/equipeSql';
 
 export default function TeamManagementSection({
   user,
@@ -56,8 +55,10 @@ export default function TeamManagementSection({
   const [newName, setNewName] = useState('');
   const [savingName, setSavingName] = useState(false);
 
-  const [showSqlModal, setShowSqlModal] = useState(false);
-  const [copiedSql, setCopiedSql] = useState(false);
+  // Modal Alterar Nível (Administrador ou Agente)
+  const [roleModalMember, setRoleModalMember] = useState(null);
+  const [selectedRole, setSelectedRole] = useState('agente');
+  const [savingRole, setSavingRole] = useState(false);
 
   const carregarEquipe = async () => {
     setLoading(true);
@@ -67,16 +68,7 @@ export default function TeamManagementSection({
       setMembers(data);
     } catch (err) {
       console.error('Erro ao carregar equipe:', err);
-      const msg = err.message || '';
-      if (
-        msg.includes('Could not find the function') ||
-        msg.includes('schema cache') ||
-        msg.includes('PGRST202')
-      ) {
-        setError('FUNCTIONS_NOT_INSTALLED');
-      } else {
-        setError(msg || 'Erro ao carregar membros da equipe.');
-      }
+      setError(err.message || 'Erro ao carregar membros da equipe.');
     } finally {
       setLoading(false);
     }
@@ -168,11 +160,31 @@ Sua senha de acesso ao Painel de Propostas foi atualizada com sucesso!
     }
   };
 
-  // Copiar Script SQL do Supabase
-  const handleCopiarSql = () => {
-    navigator.clipboard.writeText(EQUIPE_SQL_SCRIPT);
-    setCopiedSql(true);
-    setTimeout(() => setCopiedSql(false), 3000);
+  // Abrir Modal de Alterar Nível
+  const handleAbrirAlterarRole = (member) => {
+    setRoleModalMember(member);
+    const isMasterEmail = member.email?.toLowerCase().trim() === 'gouloalex@gmail.com';
+    const current = member.role || (isMasterEmail ? 'admin' : 'agente');
+    setSelectedRole(current === 'admin' ? 'admin' : 'agente');
+  };
+
+  // Salvar novo nível (Administrador ou Agente)
+  const handleSalvarRole = async (e) => {
+    e.preventDefault();
+    if (!roleModalMember) return;
+
+    setSavingRole(true);
+    try {
+      await alterarNivelConsultor(roleModalMember.id, selectedRole);
+      setRoleModalMember(null);
+      await carregarEquipe();
+      if (onUserChanged) onUserChanged();
+    } catch (err) {
+      console.error('Erro ao alterar nível:', err);
+      alert(`Não foi possível alterar o nível de acesso: ${err.message || 'Tente novamente.'}`);
+    } finally {
+      setSavingRole(false);
+    }
   };
 
   // Filtragem de busca
@@ -248,7 +260,7 @@ Sua senha de acesso ao Painel de Propostas foi atualizada com sucesso!
 
       </div>
 
-      {/* Barra de Ações: Busca, Botão Novo Consultor e Script SQL */}
+      {/* Barra de Ações: Busca e Botão Novo Usuário */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-slate-900/60 border border-slate-800/80 p-3 rounded-2xl">
         
         <div className="relative flex-1">
@@ -272,88 +284,23 @@ Sua senha de acesso ao Painel de Propostas foi atualizada com sucesso!
           </button>
 
           <button
-            onClick={() => setShowSqlModal(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-amber-300 text-xs font-semibold transition"
-            title="Ver Script SQL de Configuração"
-          >
-            <Code className="w-4 h-4 text-amber-400" />
-            <span className="hidden sm:inline">Script SQL</span>
-          </button>
-
-          <button
             onClick={onOpenCreateUser}
             className="inline-flex items-center justify-center gap-1.5 bg-theme-primary hover:bg-theme-primary-hover text-slate-950 font-bold text-xs sm:text-sm px-4 py-2 rounded-xl shadow-lg shadow-amber-500/20 transition"
           >
             <UserPlus className="w-4 h-4" />
-            <span>Novo Consultor</span>
+            <span>Novo Usuário</span>
           </button>
         </div>
 
       </div>
 
-      {/* Alerta de Instalação de Funções SQL caso ainda não tenham sido criadas */}
-      {error === 'FUNCTIONS_NOT_INSTALLED' && (
-        <div className="p-5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-slate-200 space-y-3">
-          <div className="flex items-start gap-3">
-            <div className="w-8 h-8 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0 mt-0.5">
-              <Code className="w-4 h-4" />
-            </div>
-            <div className="flex-1">
-              <h4 className="text-sm font-bold text-white mb-0.5">
-                Ativação da Gestão de Equipe no Supabase
-              </h4>
-              <p className="text-xs text-slate-300 leading-relaxed">
-                Para que o Master consiga listar a equipe, trocar senhas e excluir colaboradores, execute o script SQL de segurança uma única vez no seu painel Supabase.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 pt-1">
-            <button
-              onClick={handleCopiarSql}
-              className="inline-flex items-center gap-1.5 bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs px-4 py-2 rounded-xl transition shadow-sm"
-            >
-              {copiedSql ? (
-                <>
-                  <Check className="w-3.5 h-3.5" />
-                  <span>Script SQL Copiado!</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="w-3.5 h-3.5" />
-                  <span>Copiar Script SQL</span>
-                </>
-              )}
-            </button>
-
-            <a
-              href="https://supabase.com/dashboard/project/jprqerjltonaxrharsli/sql/new"
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-white font-semibold text-xs px-4 py-2 rounded-xl border border-slate-700 transition"
-            >
-              <ExternalLink className="w-3.5 h-3.5" />
-              <span>Abrir SQL Editor do Supabase</span>
-            </a>
-
-            <button
-              onClick={carregarEquipe}
-              className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-white px-3 py-2 transition"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-              <span>Já executei, testar agora</span>
-            </button>
-          </div>
-        </div>
-      )}
-
       {/* Lista de Membros da Equipe */}
       {loading ? (
         <div className="text-center py-16">
           <span className="w-8 h-8 border-3 border-amber-400 border-t-transparent rounded-full animate-spin inline-block mb-3" />
-          <p className="text-xs text-slate-400">Carregando consultores da equipe...</p>
+          <p className="text-xs text-slate-400">Carregando membros da equipe...</p>
         </div>
-      ) : error && error !== 'FUNCTIONS_NOT_INSTALLED' ? (
+      ) : error ? (
         <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center justify-between">
           <span>{error}</span>
           <button
@@ -387,6 +334,7 @@ Sua senha de acesso ao Painel de Propostas foi atualizada com sucesso!
             {filteredMembers.map((member) => {
               const isUserMaster = member.email?.toLowerCase().trim() === 'gouloalex@gmail.com';
               const isCurrentUser = member.id === user?.id;
+              const isAdmin = member.role === 'admin';
 
               return (
                 <div
@@ -415,15 +363,36 @@ Sua senha de acesso ao Painel de Propostas foi atualizada com sucesso!
                       </div>
                     </div>
 
-                    <span
-                      className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md border ${
+                    <button
+                      type="button"
+                      onClick={() => !isUserMaster && handleAbrirAlterarRole(member)}
+                      disabled={isUserMaster}
+                      className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md border flex items-center gap-1 transition ${
                         isUserMaster
                           ? 'text-amber-400 bg-amber-400/10 border-amber-400/30'
-                          : 'text-sky-400 bg-sky-400/10 border-sky-400/30'
+                          : isAdmin
+                          ? 'text-amber-300 bg-amber-500/15 border-amber-500/40 hover:bg-amber-500/25'
+                          : 'text-sky-400 bg-sky-400/10 border-sky-400/30 hover:bg-sky-400/20'
                       }`}
+                      title={isUserMaster ? 'Usuário Master (Dono)' : 'Toque para alterar nível'}
                     >
-                      {isUserMaster ? 'Master' : 'Consultor'}
-                    </span>
+                      {isUserMaster ? (
+                        <>
+                          <Crown className="w-3 h-3 text-amber-400" />
+                          <span>Master</span>
+                        </>
+                      ) : isAdmin ? (
+                        <>
+                          <ShieldCheck className="w-3 h-3 text-amber-400" />
+                          <span>Admin</span>
+                        </>
+                      ) : (
+                        <>
+                          <Briefcase className="w-3 h-3 text-sky-400" />
+                          <span>Agente</span>
+                        </>
+                      )}
+                    </button>
                   </div>
 
                   <div className="grid grid-cols-2 gap-2 text-xs text-slate-400">
@@ -454,8 +423,19 @@ Sua senha de acesso ao Painel de Propostas foi atualizada com sucesso!
                       className="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white font-semibold text-xs py-2 px-3 rounded-xl flex items-center justify-center gap-1.5 border border-slate-700 transition active:scale-95"
                     >
                       <KeyRound className="w-3.5 h-3.5 text-amber-400" />
-                      <span>Trocar Senha</span>
+                      <span>Senha</span>
                     </button>
+
+                    {!isUserMaster && (
+                      <button
+                        onClick={() => handleAbrirAlterarRole(member)}
+                        className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 transition flex items-center gap-1 text-xs font-semibold"
+                        title="Alterar Nível de Acesso (Administrador ou Agente)"
+                      >
+                        <ShieldCheck className="w-3.5 h-3.5" />
+                        <span>Nível</span>
+                      </button>
+                    )}
 
                     <button
                       onClick={() => {
@@ -491,7 +471,7 @@ Sua senha de acesso ao Painel de Propostas foi atualizada com sucesso!
                   <tr>
                     <th className="py-3.5 px-4">Consultor</th>
                     <th className="py-3.5 px-4">E-mail de Login</th>
-                    <th className="py-3.5 px-4">Nível</th>
+                    <th className="py-3.5 px-4">Nível de Acesso</th>
                     <th className="py-3.5 px-4">Propostas</th>
                     <th className="py-3.5 px-4">Data de Cadastro</th>
                     <th className="py-3.5 px-4 text-right">Ações</th>
@@ -502,6 +482,7 @@ Sua senha de acesso ao Painel de Propostas foi atualizada com sucesso!
                     const isUserMaster =
                       member.email?.toLowerCase().trim() === 'gouloalex@gmail.com';
                     const isCurrentUser = member.id === user?.id;
+                    const isAdmin = member.role === 'admin';
 
                     return (
                       <tr
@@ -538,25 +519,36 @@ Sua senha de acesso ao Painel de Propostas foi atualizada com sucesso!
 
                         {/* Nível */}
                         <td className="py-3 px-4">
-                          <span
-                            className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md border ${
+                          <button
+                            type="button"
+                            onClick={() => !isUserMaster && handleAbrirAlterarRole(member)}
+                            disabled={isUserMaster}
+                            className={`inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-md border transition ${
                               isUserMaster
-                                ? 'text-amber-400 bg-amber-400/10 border-amber-400/30'
-                                : 'text-sky-400 bg-sky-400/10 border-sky-400/30'
+                                ? 'text-amber-400 bg-amber-400/10 border-amber-400/30 cursor-default'
+                                : isAdmin
+                                ? 'text-amber-300 bg-amber-500/15 border-amber-500/40 hover:bg-amber-500/25 cursor-pointer shadow-sm'
+                                : 'text-sky-400 bg-sky-400/10 border-sky-400/30 hover:bg-sky-400/20 cursor-pointer'
                             }`}
+                            title={isUserMaster ? 'Usuário Master (Dono)' : 'Clique para alterar o nível de acesso'}
                           >
                             {isUserMaster ? (
                               <>
-                                <Crown className="w-3 h-3 text-amber-400" />
-                                <span>Master Admin</span>
+                                <Crown className="w-3.5 h-3.5 text-amber-400" />
+                                <span>Master Dono</span>
+                              </>
+                            ) : isAdmin ? (
+                              <>
+                                <ShieldCheck className="w-3.5 h-3.5 text-amber-400" />
+                                <span>Administrador</span>
                               </>
                             ) : (
                               <>
-                                <Briefcase className="w-3 h-3 text-sky-400" />
-                                <span>Consultor</span>
+                                <Briefcase className="w-3.5 h-3.5 text-sky-400" />
+                                <span>Agente</span>
                               </>
                             )}
-                          </span>
+                          </button>
                         </td>
 
                         {/* Propostas */}
@@ -578,6 +570,18 @@ Sua senha de acesso ao Painel de Propostas foi atualizada com sucesso!
                         <td className="py-3 px-4 text-right">
                           <div className="flex items-center justify-end gap-1.5">
                             
+                            {/* Alterar Nível */}
+                            {!isUserMaster && (
+                              <button
+                                onClick={() => handleAbrirAlterarRole(member)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 hover:text-sky-200 font-semibold text-xs border border-slate-700 transition"
+                                title="Alterar nível de acesso (Administrador ou Agente)"
+                              >
+                                <ShieldCheck className="w-3.5 h-3.5 text-sky-400" />
+                                <span>Nível</span>
+                              </button>
+                            )}
+
                             {/* Trocar Senha */}
                             <button
                               onClick={() => {
@@ -921,80 +925,140 @@ Sua senha de acesso ao Painel de Propostas foi atualizada com sucesso!
       )}
 
       {/* ============================================================================== */}
-      {/* MODAL: SCRIPT SQL DE CONFIGURAÇÃO DO SUPABASE                                 */}
+      {/* MODAL: ALTERAR NÍVEL DE ACESSO (ADMINISTRADOR OU AGENTE)                       */}
       {/* ============================================================================== */}
-      {showSqlModal && (
+      {roleModalMember && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-700 w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+          <div className="bg-slate-900 border border-slate-700 w-full max-w-md rounded-2xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
             
             <div className="px-6 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-950">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-amber-400/10 border border-amber-400/30 flex items-center justify-center text-amber-400">
-                  <Code className="w-4 h-4" />
+                <div className="w-8 h-8 rounded-lg bg-sky-400/10 border border-sky-400/30 flex items-center justify-center text-sky-400">
+                  <ShieldCheck className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-white">Script SQL de Gestão da Equipe</h3>
+                  <h3 className="text-sm font-bold text-white flex items-center gap-1.5">
+                    <span>Nível de Acesso</span>
+                    <span className="text-[10px] uppercase font-bold text-amber-400 bg-amber-400/10 px-1.5 py-0.5 rounded border border-amber-400/30">
+                      Alex Master
+                    </span>
+                  </h3>
                   <p className="text-[11px] text-slate-400">
-                    Funções de segurança instaladas no Supabase
+                    Defina o papel de <strong className="text-white">{roleModalMember.nome || roleModalMember.email}</strong>
                   </p>
                 </div>
               </div>
               <button
-                onClick={() => setShowSqlModal(false)}
+                onClick={() => setRoleModalMember(null)}
                 className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-6 space-y-4 text-xs">
-              <p className="text-slate-300">
-                Execute o script abaixo no <strong>SQL Editor</strong> do seu painel Supabase para ativar as funções de listagem da equipe, troca de senha e exclusão segura de membros.
-              </p>
+            <form onSubmit={handleSalvarRole} className="p-6 space-y-4 text-xs">
+              <div className="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-1">
+                <div className="text-slate-400">
+                  Consultor: <strong className="text-white">{roleModalMember.nome || '—'}</strong>
+                </div>
+                <div className="text-slate-400 font-mono text-[11px]">
+                  E-mail: <strong className="text-slate-200">{roleModalMember.email}</strong>
+                </div>
+              </div>
 
-              <div className="relative">
-                <pre className="bg-slate-950 border border-slate-800 rounded-xl p-4 text-[11px] font-mono text-slate-300 max-h-64 overflow-y-auto leading-relaxed">
-                  {EQUIPE_SQL_SCRIPT}
-                </pre>
+              <div>
+                <label className="block text-slate-300 font-semibold mb-2">
+                  Selecione o Nível no Sistema:
+                </label>
+                <div className="space-y-2.5">
+                  
+                  {/* Opção Agente */}
+                  <div
+                    onClick={() => setSelectedRole('agente')}
+                    className={`p-3.5 rounded-xl border cursor-pointer transition flex items-start gap-3 ${
+                      selectedRole === 'agente'
+                        ? 'bg-sky-500/10 border-sky-400/60 ring-1 ring-sky-400/30'
+                        : 'bg-slate-950/60 border-slate-800 hover:border-slate-700'
+                    }`}
+                  >
+                    <div className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 mt-0.5 ${
+                      selectedRole === 'agente' ? 'border-sky-400 bg-sky-400' : 'border-slate-600'
+                    }`}>
+                      {selectedRole === 'agente' && <div className="w-1.5 h-1.5 rounded-full bg-slate-950" />}
+                    </div>
+                    <div className="flex-1">
+                      <div className="flex items-center justify-between">
+                        <strong className="text-white font-bold flex items-center gap-1.5">
+                          <Briefcase className="w-3.5 h-3.5 text-sky-400" />
+                          <span>Agente</span>
+                        </strong>
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-sky-400 bg-sky-400/10 px-2 py-0.5 rounded border border-sky-400/30">
+                          Padrão
+                        </span>
+                      </div>
+                      <p className="text-slate-400 text-[11px] mt-1 leading-relaxed">
+                        Acesso restrito às <strong>suas próprias propostas comerciais</strong>. Não visualiza propostas de outros consultores.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Opção Administrador */}
+                  <div
+                    onClick={() => setSelectedRole('admin')}
+                    className={`p-3.5 rounded-xl border cursor-pointer transition flex items-start gap-3 ${
+                      selectedRole === 'admin'
+                        ? 'bg-amber-500/10 border-amber-400/60 ring-1 ring-amber-400/30'
+                        : 'bg-slate-950/60 border-slate-800 hover:border-slate-700'
+                    }`}
+                  >
+                    <div className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 mt-0.5 ${
+                      selectedRole === 'admin' ? 'border-amber-400 bg-amber-400' : 'border-slate-600'
+                    }`}>
+                      {selectedRole === 'admin' && <div className="w-1.5 h-1.5 rounded-full bg-slate-950" />}
+                    </div>
+                    <div className="flex-1">
+                      <div className="flex items-center justify-between">
+                        <strong className="text-white font-bold flex items-center gap-1.5">
+                          <ShieldCheck className="w-3.5 h-3.5 text-amber-400" />
+                          <span>Administrador</span>
+                        </strong>
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-amber-300 bg-amber-400/15 px-2 py-0.5 rounded border border-amber-400/40">
+                          Gestor
+                        </span>
+                      </div>
+                      <p className="text-slate-400 text-[11px] mt-1 leading-relaxed">
+                        Visualiza <strong>todas as propostas comerciais de toda a equipe</strong> no painel. Ideal para diretores e líderes de vendas.
+                      </p>
+                    </div>
+                  </div>
+
+                </div>
+              </div>
+
+              <div className="pt-2 flex justify-end gap-2 border-t border-slate-800/80">
                 <button
-                  onClick={handleCopiarSql}
-                  className="absolute top-3 right-3 bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 text-xs px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition shadow"
+                  type="button"
+                  onClick={() => setRoleModalMember(null)}
+                  className="px-4 py-2 rounded-xl border border-slate-700 hover:bg-slate-800 text-slate-300 font-semibold transition"
                 >
-                  {copiedSql ? (
-                    <>
-                      <Check className="w-3.5 h-3.5" />
-                      <span>Copiado!</span>
-                    </>
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingRole}
+                  className="px-5 py-2 rounded-xl bg-theme-primary hover:bg-theme-primary-hover text-slate-950 font-bold flex items-center gap-1.5 shadow-lg shadow-amber-500/20 transition disabled:opacity-50"
+                >
+                  {savingRole ? (
+                    <span className="w-4 h-4 border-2 border-slate-950 border-t-transparent rounded-full animate-spin" />
                   ) : (
                     <>
-                      <Copy className="w-3.5 h-3.5" />
-                      <span>Copiar SQL</span>
+                      <Check className="w-3.5 h-3.5" />
+                      <span>Salvar Nível</span>
                     </>
                   )}
                 </button>
               </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-                <a
-                  href="https://supabase.com/dashboard/project/jprqerjltonaxrharsli/sql/new"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 text-xs text-amber-400 hover:underline"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" />
-                  <span>Abrir SQL Editor no Supabase</span>
-                </a>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={carregarEquipe}
-                    className="px-4 py-2 rounded-xl bg-theme-primary hover:bg-theme-primary-hover text-slate-950 font-bold transition"
-                  >
-                    Testar Conexão
-                  </button>
-                </div>
-              </div>
-            </div>
+            </form>
 
           </div>
         </div>

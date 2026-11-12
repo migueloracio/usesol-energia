@@ -1,17 +1,19 @@
 import React, { useState } from 'react';
-import { X, UserPlus, Mail, Lock, User, CheckCircle2, AlertCircle, Copy, Check } from 'lucide-react';
+import { X, UserPlus, Mail, Lock, User, CheckCircle2, AlertCircle, Copy, Check, Shield, Briefcase } from 'lucide-react';
 import { cadastrarNovoConsultor } from '../lib/auth';
 
 export default function UserCreateModal({ onClose, onUserCreated }) {
   const [nome, setNome] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [role, setRole] = useState('agente'); // 'agente' | 'admin'
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
   const [copied, setCopied] = useState(false);
 
   const handleCopyWhatsApp = () => {
+    const roleLabel = role === 'admin' ? 'Administrador' : 'Agente';
     const msg = `☀️ *UseSol Energia - Acesso ao Painel de Propostas*
 
 Olá *${nome || 'Consultor'}*,
@@ -19,6 +21,7 @@ Seu acesso ao Painel UseSol foi liberado:
 
 📧 *Login:* ${email}
 🔑 *Senha Inicial:* ${password}
+🛡️ *Nível:* ${roleLabel}
 
 👉 Acesse em: https://usesolenergia.com/#painel`;
 
@@ -36,7 +39,8 @@ Seu acesso ao Painel UseSol foi liberado:
       await cadastrarNovoConsultor({
         email: email.trim(),
         password,
-        nome: nome.trim()
+        nome: nome.trim(),
+        role
       });
       setSuccess(true);
       if (onUserCreated) onUserCreated();
@@ -66,12 +70,12 @@ Seu acesso ao Painel UseSol foi liberado:
             </div>
             <div>
               <h2 className="text-sm font-bold text-white flex items-center gap-1.5">
-                <span>Novo Consultor UseSol</span>
+                <span>Novo Usuário UseSol</span>
                 <span className="text-[10px] uppercase font-bold text-amber-400 bg-amber-400/10 px-1.5 py-0.5 rounded border border-amber-400/30">
-                  Master
+                  Alex Master
                 </span>
               </h2>
-              <p className="text-[11px] text-slate-400">Crie o acesso para um novo vendedor da sua equipe</p>
+              <p className="text-[11px] text-slate-400">Crie o acesso para um novo membro da sua equipe</p>
             </div>
           </div>
           <button
@@ -90,7 +94,7 @@ Seu acesso ao Painel UseSol foi liberado:
                 <CheckCircle2 className="w-6 h-6" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-white">Consultor Criado com Sucesso!</h3>
+                <h3 className="text-base font-bold text-white">Usuário Criado com Sucesso!</h3>
                 <p className="text-xs text-slate-400 mt-1 max-w-xs mx-auto">
                   O acesso para <strong className="text-white">{email}</strong> foi registrado no Supabase.
                 </p>
@@ -100,10 +104,16 @@ Seu acesso ao Painel UseSol foi liberado:
                 <div><span className="text-slate-500">Nome:</span> <strong className="text-slate-300">{nome || '—'}</strong></div>
                 <div><span className="text-slate-500">Login:</span> <strong className="text-amber-400">{email}</strong></div>
                 <div><span className="text-slate-500">Senha:</span> <strong className="text-slate-300">{password}</strong></div>
+                <div>
+                  <span className="text-slate-500">Nível:</span>{' '}
+                  <strong className={role === 'admin' ? 'text-amber-400' : 'text-sky-400'}>
+                    {role === 'admin' ? 'Administrador' : 'Agente'}
+                  </strong>
+                </div>
               </div>
 
               <p className="text-[11px] text-slate-500 italic">
-                * Informe esses dados ao novo consultor para ele acessar em usesolenergia.com/#painel
+                * Informe esses dados ao colaborador para ele acessar em usesolenergia.com/#painel
               </p>
 
               <button
@@ -140,7 +150,7 @@ Seu acesso ao Painel UseSol foi liberado:
               )}
 
               <div>
-                <label className="block text-slate-300 font-semibold mb-1">Nome do Consultor</label>
+                <label className="block text-slate-300 font-semibold mb-1">Nome Completo</label>
                 <div className="relative">
                   <User className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
@@ -183,8 +193,66 @@ Seu acesso ao Painel UseSol foi liberado:
                   />
                 </div>
                 <span className="text-[10px] text-slate-500 mt-1 block">
-                  Você pode passar essa senha para o consultor logar imediatamente.
+                  Você pode passar essa senha para o usuário logar imediatamente.
                 </span>
+              </div>
+
+              {/* Seletor de Nível de Acesso */}
+              <div>
+                <label className="block text-slate-300 font-semibold mb-1.5">
+                  Nível de Acesso no Sistema *
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setRole('agente')}
+                    className={`p-2.5 rounded-xl border text-left transition flex items-start gap-2 ${
+                      role === 'agente'
+                        ? 'bg-sky-500/10 border-sky-400/60 text-white'
+                        : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700'
+                    }`}
+                  >
+                    <div className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 mt-0.5 ${
+                      role === 'agente' ? 'border-sky-400 bg-sky-400' : 'border-slate-600'
+                    }`}>
+                      {role === 'agente' && <div className="w-1.5 h-1.5 rounded-full bg-slate-950" />}
+                    </div>
+                    <div>
+                      <div className="font-bold text-xs text-sky-300 flex items-center gap-1">
+                        <Briefcase className="w-3 h-3" />
+                        <span>Agente</span>
+                      </div>
+                      <div className="text-[10px] text-slate-400 mt-0.5 leading-tight">
+                        Vê apenas as suas próprias propostas
+                      </div>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setRole('admin')}
+                    className={`p-2.5 rounded-xl border text-left transition flex items-start gap-2 ${
+                      role === 'admin'
+                        ? 'bg-amber-500/10 border-amber-400/60 text-white'
+                        : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700'
+                    }`}
+                  >
+                    <div className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 mt-0.5 ${
+                      role === 'admin' ? 'border-amber-400 bg-amber-400' : 'border-slate-600'
+                    }`}>
+                      {role === 'admin' && <div className="w-1.5 h-1.5 rounded-full bg-slate-950" />}
+                    </div>
+                    <div>
+                      <div className="font-bold text-xs text-amber-300 flex items-center gap-1">
+                        <Shield className="w-3 h-3" />
+                        <span>Administrador</span>
+                      </div>
+                      <div className="text-[10px] text-slate-400 mt-0.5 leading-tight">
+                        Vê todas as propostas da equipe
+                      </div>
+                    </div>
+                  </button>
+                </div>
               </div>
 
               <div className="pt-2 flex justify-end gap-2">
@@ -205,7 +273,7 @@ Seu acesso ao Painel UseSol foi liberado:
                   ) : (
                     <>
                       <UserPlus className="w-3.5 h-3.5" />
-                      <span>Cadastrar Consultor</span>
+                      <span>Cadastrar Usuário</span>
                     </>
                   )}
                 </button>

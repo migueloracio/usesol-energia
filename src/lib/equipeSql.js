@@ -2,11 +2,14 @@ export const EQUIPE_SQL_SCRIPT = `-- 1. Habilitar extensão de criptografia
 create extension if not exists "pgcrypto";
 
 -- 2. Listar membros da equipe (Exclusivo Master Alex)
+drop function if exists public.listar_equipe();
+
 create or replace function public.listar_equipe()
 returns table (
   id uuid,
   email text,
   nome text,
+  role text,
   created_at timestamptz,
   last_sign_in_at timestamptz,
   total_propostas bigint
@@ -25,6 +28,7 @@ begin
     u.id,
     u.email::text,
     coalesce(nullif(u.raw_user_meta_data->>'nome', ''), split_part(u.email::text, '@', 1))::text as nome,
+    coalesce(nullif(u.raw_user_meta_data->>'role', ''), case when lower(trim(u.email::text)) = 'gouloalex@gmail.com' then 'admin' else 'agente' end)::text as role,
     u.created_at,
     u.last_sign_in_at,
     count(p.id)::bigint as total_propostas
@@ -91,7 +95,44 @@ begin
 end;
 $func$;
 
--- 5. Excluir consultor da equipe (Exclusivo Master)
+-- 5. Alterar nível de acesso do consultor (Administrador ou Agente) - Exclusivo Master Alex
+create or replace function public.admin_alterar_role(
+  target_user_id uuid,
+  novo_role text
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, auth
+as $func$
+declare
+  target_email text;
+begin
+  if coalesce(lower(trim(auth.jwt() ->> 'email')), '') not in ('gouloalex@gmail.com') then
+    raise exception 'Acesso não autorizado';
+  end if;
+
+  select email into target_email from auth.users where id = target_user_id;
+
+  if lower(trim(coalesce(target_email, ''))) = 'gouloalex@gmail.com' then
+    raise exception 'Não é permitido alterar o nível do usuário Master';
+  end if;
+
+  if novo_role not in ('admin', 'agente') then
+    raise exception 'Nível inválido. Escolha admin ou agente.';
+  end if;
+
+  update auth.users
+  set 
+    raw_user_meta_data = coalesce(raw_user_meta_data, '{}'::jsonb) || jsonb_build_object('role', novo_role),
+    updated_at = now()
+  where id = target_user_id;
+
+  return true;
+end;
+$func$;
+
+-- 6. Excluir consultor da equipe (Exclusivo Master)
 create or replace function public.admin_excluir_consultor(
   target_user_id uuid
 )
@@ -126,9 +167,10 @@ begin
 end;
 $func$;
 
--- 6. Permissões de execução
+-- 7. Permissões de execução
 grant execute on function public.listar_equipe() to authenticated;
 grant execute on function public.admin_alterar_senha(uuid, text) to authenticated;
 grant execute on function public.admin_atualizar_consultor(uuid, text) to authenticated;
+grant execute on function public.admin_alterar_role(uuid, text) to authenticated;
 grant execute on function public.admin_excluir_consultor(uuid) to authenticated;
 `;

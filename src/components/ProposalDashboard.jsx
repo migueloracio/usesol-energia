@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import Logo from './Logo';
 import { listarPropostas, excluirProposta } from '../lib/propostas';
-import { isMasterUser } from '../lib/auth';
+import { isMasterUser, isSuperMaster } from '../lib/auth';
 import ProposalFormModal from './ProposalFormModal';
 import UserCreateModal from './UserCreateModal';
 import TeamManagementSection from './TeamManagementSection';
@@ -38,7 +38,8 @@ export default function ProposalDashboard({ user, onLogout, onViewProposal, onBa
   const [activeTab, setActiveTab] = useState('propostas'); // 'propostas' | 'equipe'
   const [teamRefreshKey, setTeamRefreshKey] = useState(0);
 
-  const isMaster = isMasterUser(user);
+  const isMaster = isMasterUser(user); // Alex ou Administrador (vê todas as propostas)
+  const isAlexMaster = isSuperMaster(user); // Alex (Master Supremo - poder exclusivo de gerenciar equipe e definir papéis)
 
   const carregar = async () => {
     setLoading(true);
@@ -48,7 +49,7 @@ export default function ProposalDashboard({ user, onLogout, onViewProposal, onBa
       setPropostas(data);
     } catch (err) {
       console.error('Erro ao carregar propostas:', err);
-      setError('Erro ao conectar com o Supabase. Verifique se executou o script SQL das tabelas.');
+      setError('Erro ao conectar com o servidor. Tente novamente em instantes.');
     } finally {
       setLoading(false);
     }
@@ -118,14 +119,20 @@ export default function ProposalDashboard({ user, onLogout, onViewProposal, onBa
           <div className="flex items-center gap-1.5 sm:gap-3">
             <div className="hidden lg:flex flex-col text-right">
               <span className="text-[11px] text-slate-400 flex items-center justify-end gap-1">
-                {isMaster && <span className="text-amber-400 font-bold">Master:</span>}
+                {isAlexMaster ? (
+                  <span className="text-amber-400 font-bold">Master:</span>
+                ) : isMaster ? (
+                  <span className="text-amber-300 font-bold">Admin:</span>
+                ) : (
+                  <span className="text-sky-400 font-bold">Agente:</span>
+                )}
                 <span>Logado como:</span>
               </span>
               <strong className="text-xs text-white truncate max-w-[180px]">{user?.email}</strong>
             </div>
 
-            {/* Botões exclusivos do Master para gerenciar Equipe */}
-            {isMaster && (
+            {/* Botões exclusivos do Alex Master para gerenciar Equipe */}
+            {isAlexMaster && (
               <>
                 <button
                   onClick={() => setActiveTab(activeTab === 'equipe' ? 'propostas' : 'equipe')}
@@ -143,10 +150,10 @@ export default function ProposalDashboard({ user, onLogout, onViewProposal, onBa
                 <button
                   onClick={() => setShowUserModal(true)}
                   className="inline-flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-amber-300 hover:text-amber-200 border border-amber-400/40 text-xs font-bold p-2 sm:px-3 sm:py-2 rounded-xl transition shadow-sm"
-                  title="Cadastrar Novo Consultor na equipe UseSol"
+                  title="Cadastrar Novo Usuário na equipe UseSol"
                 >
                   <UserPlus className="w-4 h-4 text-amber-400" />
-                  <span className="hidden md:inline">Novo Consultor</span>
+                  <span className="hidden md:inline">Novo Usuário</span>
                 </button>
               </>
             )}
@@ -225,9 +232,9 @@ export default function ProposalDashboard({ user, onLogout, onViewProposal, onBa
         )}
 
         {/* ============================================================== */}
-        {/* ABA: GESTÃO DA EQUIPE                                         */}
+        {/* ABA: GESTÃO DA EQUIPE (Exclusivo Alex Master)                 */}
         {/* ============================================================== */}
-        {activeTab === 'equipe' && isMaster ? (
+        {activeTab === 'equipe' && isAlexMaster ? (
           <TeamManagementSection
             key={teamRefreshKey}
             user={user}
@@ -299,16 +306,16 @@ export default function ProposalDashboard({ user, onLogout, onViewProposal, onBa
           </span>
         </div>
 
-        {/* Mensagem de Erro / Aviso de Script SQL */}
+        {/* Mensagem de Erro */}
         {error && (
-          <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs flex items-start gap-3">
-            <AlertCircle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
-            <div>
-              <strong className="block font-bold">Banco de Dados Conectado!</strong>
-              <span>
-                Se esta é a primeira execução, certifique-se de executar o script SQL de criação da tabela <code>propostas</code> no SQL Editor do seu Supabase Dashboard.
-              </span>
-            </div>
+          <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center justify-between">
+            <span>{error}</span>
+            <button
+              onClick={carregar}
+              className="text-white underline font-semibold hover:text-amber-400"
+            >
+              Tentar novamente
+            </button>
           </div>
         )}
 

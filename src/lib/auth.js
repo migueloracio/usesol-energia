@@ -6,17 +6,37 @@ export const MASTER_EMAILS = [
 ];
 
 /**
- * Verifica se o usuário atual é Master (administrador geral)
+ * Verifica se o usuário atual é o Master Dono (Alex)
  */
-export function isMasterUser(user) {
+export function isSuperMaster(user) {
   if (!user?.email) return false;
   return MASTER_EMAILS.includes(user.email.toLowerCase().trim());
 }
 
 /**
- * Permite ao Master cadastrar novos consultores sem deslogar da sua sessão atual
+ * Verifica se o usuário atual é Master ou Administrador (visualiza todas as propostas)
  */
-export async function cadastrarNovoConsultor({ email, password, nome }) {
+export function isMasterUser(user) {
+  if (!user?.email) return false;
+  if (MASTER_EMAILS.includes(user.email.toLowerCase().trim())) return true;
+  const role = user?.user_metadata?.role || user?.raw_user_meta_data?.role;
+  return role === 'admin';
+}
+
+/**
+ * Retorna a role do usuário: 'master' | 'admin' | 'agente'
+ */
+export function getUserRole(user) {
+  if (!user?.email) return 'agente';
+  if (MASTER_EMAILS.includes(user.email.toLowerCase().trim())) return 'master';
+  const role = user?.user_metadata?.role || user?.raw_user_meta_data?.role || user?.role;
+  return role === 'admin' ? 'admin' : 'agente';
+}
+
+/**
+ * Permite ao Master cadastrar novos consultores com nível de acesso
+ */
+export async function cadastrarNovoConsultor({ email, password, nome, role = 'agente' }) {
   // Cria cliente temporário isolado sem persistência de sessão
   const tempClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     auth: {
@@ -32,6 +52,7 @@ export async function cadastrarNovoConsultor({ email, password, nome }) {
     options: {
       data: {
         nome: nome || '',
+        role: role || 'agente',
         created_at: new Date().toISOString()
       }
     }
@@ -91,6 +112,27 @@ export async function atualizarNomeConsultor(userId, novoNome) {
 
   if (error) {
     console.error('Erro ao atualizar nome do consultor:', error);
+    throw error;
+  }
+
+  return data;
+}
+
+/**
+ * Altera o nível de acesso (role) de um consultor entre 'admin' (Administrador) e 'agente' (Agente) (exclusivo Master Alex)
+ */
+export async function alterarNivelConsultor(userId, novoNivel) {
+  if (!['admin', 'agente'].includes(novoNivel)) {
+    throw new Error('Nível inválido. Escolha "admin" ou "agente".');
+  }
+
+  const { data, error } = await supabase.rpc('admin_alterar_role', {
+    target_user_id: userId,
+    novo_role: novoNivel
+  });
+
+  if (error) {
+    console.error('Erro ao alterar nível do consultor:', error);
     throw error;
   }
 
