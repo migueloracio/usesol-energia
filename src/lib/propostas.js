@@ -65,6 +65,11 @@ export async function criarProposta(proposta, user) {
     currentUser = authData?.user;
   }
 
+  const consultorNome =
+    currentUser?.user_metadata?.nome ||
+    (currentUser?.email?.toLowerCase().trim() === 'gouloalex@gmail.com' ? 'Alex' : currentUser?.email?.split('@')[0]) ||
+    'Consultor';
+
   const payload = {
     user_id: currentUser?.id,
     numero: proposta.numero || `${String(Math.floor(1000 + Math.random() * 9000))}/${new Date().getFullYear()}`,
@@ -74,7 +79,14 @@ export async function criarProposta(proposta, user) {
     valor_investimento: Number(proposta.financeiro?.investimentoTotal) || 0,
     potencia_kwp: Number(proposta.dimensionamento?.potenciaKwp) || 0,
     status: proposta.status || 'enviada',
-    dados: proposta
+    dados: {
+      ...proposta,
+      consultor: {
+        id: currentUser?.id,
+        nome: consultorNome,
+        email: currentUser?.email
+      }
+    }
   };
 
   const { data, error } = await supabase

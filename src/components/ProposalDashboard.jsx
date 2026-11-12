@@ -21,13 +21,27 @@ import {
 } from 'lucide-react';
 import Logo from './Logo';
 import { listarPropostas, excluirProposta } from '../lib/propostas';
-import { isMasterUser, isSuperMaster } from '../lib/auth';
+import { isMasterUser, isSuperMaster, listarEquipe } from '../lib/auth';
 import ProposalFormModal from './ProposalFormModal';
 import UserCreateModal from './UserCreateModal';
 import TeamManagementSection from './TeamManagementSection';
 
+function extrairPrimeiroNome(nomeOuEmail) {
+  if (!nomeOuEmail) return 'Consultor';
+  const limpo = String(nomeOuEmail).trim();
+  if (limpo.toLowerCase() === 'gouloalex@gmail.com') return 'Alex';
+  if (limpo.includes('@')) {
+    const parte = limpo.split('@')[0].replace(/[._-]/g, ' ');
+    const primeira = parte.trim().split(' ')[0];
+    return primeira ? primeira.charAt(0).toUpperCase() + primeira.slice(1).toLowerCase() : 'Consultor';
+  }
+  const primeira = limpo.split(' ')[0];
+  return primeira ? primeira.charAt(0).toUpperCase() + primeira.slice(1).toLowerCase() : 'Consultor';
+}
+
 export default function ProposalDashboard({ user, onLogout, onViewProposal, onBackToSite }) {
   const [propostas, setPropostas] = useState([]);
+  const [teamMembers, setTeamMembers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [showModal, setShowModal] = useState(false);
@@ -41,12 +55,51 @@ export default function ProposalDashboard({ user, onLogout, onViewProposal, onBa
   const isMaster = isMasterUser(user); // Alex ou Administrador (vê todas as propostas)
   const isAlexMaster = isSuperMaster(user); // Alex (Master Supremo - poder exclusivo de gerenciar equipe e definir papéis)
 
+  const getResponsavelProposta = (item) => {
+    // 1. Se pertence ao usuário atualmente logado
+    if (item.user_id && user?.id && item.user_id === user.id) {
+      if (user.email?.toLowerCase().trim() === 'gouloalex@gmail.com') return 'Alex';
+      const meuNome = user.user_metadata?.nome || user.email;
+      return extrairPrimeiroNome(meuNome);
+    }
+
+    // 2. Se temos na lista de equipe carregada
+    if (item.user_id && teamMembers.length > 0) {
+      const membro = teamMembers.find((m) => m.id === item.user_id);
+      if (membro) {
+        if (membro.email?.toLowerCase().trim() === 'gouloalex@gmail.com') return 'Alex';
+        return extrairPrimeiroNome(membro.nome || membro.email);
+      }
+    }
+
+    // 3. Se gravado em item.dados?.consultor
+    if (item.dados?.consultor?.nome) {
+      return extrairPrimeiroNome(item.dados.consultor.nome);
+    }
+    if (item.dados?.consultor?.email) {
+      if (item.dados.consultor.email.toLowerCase().trim() === 'gouloalex@gmail.com') return 'Alex';
+      return extrairPrimeiroNome(item.dados.consultor.email);
+    }
+
+    // 4. Se tiver consultor_nome na raiz
+    if (item.consultor_nome) {
+      return extrairPrimeiroNome(item.consultor_nome);
+    }
+
+    return 'Equipe';
+  };
+
   const carregar = async () => {
     setLoading(true);
     setError('');
     try {
-      const data = await listarPropostas(user);
-      setPropostas(data);
+      const propostasPromise = listarPropostas(user);
+      const equipePromise = isMaster ? listarEquipe().catch(() => []) : Promise.resolve([]);
+      const [propostasData, equipeData] = await Promise.all([propostasPromise, equipePromise]);
+      setPropostas(propostasData || []);
+      if (Array.isArray(equipeData) && equipeData.length > 0) {
+        setTeamMembers(equipeData);
+      }
     } catch (err) {
       console.error('Erro ao carregar propostas:', err);
       setError('Erro ao conectar com o servidor. Tente novamente em instantes.');
@@ -86,7 +139,8 @@ export default function ProposalDashboard({ user, onLogout, onViewProposal, onBa
     const nome = (p.cliente_nome || '').toLowerCase();
     const cidade = (p.cliente_cidade || '').toLowerCase();
     const num = (p.numero || '').toLowerCase();
-    return nome.includes(term) || cidade.includes(term) || num.includes(term);
+    const resp = getResponsavelProposta(p).toLowerCase();
+    return nome.includes(term) || cidade.includes(term) || num.includes(term) || resp.includes(term);
   });
 
   // Métricas
@@ -369,8 +423,15 @@ export default function ProposalDashboard({ user, onLogout, onViewProposal, onBa
                     <div className="flex items-start justify-between gap-2">
                       <h4 className="text-base font-bold text-white leading-snug">{item.cliente_nome}</h4>
                       {isMaster && (
-                        <span className="text-[10px] font-semibold text-amber-400 bg-amber-400/10 border border-amber-400/20 px-2 py-0.5 rounded shrink-0">
-                          {item.user_id === user?.id ? 'Minha' : 'Equipe'}
+                        <span
+                          className={`text-[10px] font-semibold px-2 py-0.5 rounded shrink-0 flex items-center gap-1 border ${
+                            item.user_id === user?.id
+                              ? 'text-amber-300 bg-amber-400/10 border-amber-400/20'
+                              : 'text-sky-300 bg-sky-400/10 border-sky-400/20'
+                          }`}
+                        >
+                          <Users className="w-3 h-3" />
+                          <span>{getResponsavelProposta(item)}</span>
                         </span>
                       )}
                     </div>
@@ -465,6 +526,7 @@ export default function ProposalDashboard({ user, onLogout, onViewProposal, onBa
                   <thead className="bg-slate-950 text-slate-400 uppercase text-[10px] tracking-wider font-semibold border-b border-slate-800">
                     <tr>
                       <th className="py-3.5 px-4">Proposta</th>
+                      <th className="py-3.5 px-4">Equipe</th>
                       <th className="py-3.5 px-4">Cliente</th>
                       <th className="py-3.5 px-4">Cidade</th>
                       <th className="py-3.5 px-4">Potência</th>
@@ -474,28 +536,47 @@ export default function ProposalDashboard({ user, onLogout, onViewProposal, onBa
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-800/60">
-                    {filtered.map((item) => (
-                      <tr key={item.id} className="hover:bg-slate-800/40 transition group">
-                        
-                        {/* Número Proposta */}
-                        <td className="py-3 px-4 font-mono font-bold text-amber-400">
-                          {item.numero || 'S/N'}
-                        </td>
+                    {filtered.map((item) => {
+                      const responsavel = getResponsavelProposta(item);
+                      const isMinha = item.user_id === user?.id;
 
-                        {/* Nome do Cliente */}
-                        <td className="py-3 px-4">
-                          <strong className="text-white text-xs block font-bold">{item.cliente_nome}</strong>
-                          <div className="flex items-center gap-2 mt-0.5">
-                            {item.cliente_telefone && (
-                              <span className="text-[11px] text-slate-500">{item.cliente_telefone}</span>
-                            )}
-                            {isMaster && (
-                              <span className="text-[9px] font-semibold text-amber-400 bg-amber-400/10 px-1.5 py-0.5 rounded border border-amber-400/20">
-                                {item.user_id === user?.id ? 'Minha' : 'Equipe'}
+                      return (
+                        <tr key={item.id} className="hover:bg-slate-800/40 transition group">
+                          
+                          {/* Número Proposta */}
+                          <td className="py-3 px-4 font-mono font-bold text-amber-400">
+                            {item.numero || 'S/N'}
+                          </td>
+
+                          {/* Responsável (Equipe) */}
+                          <td className="py-3 px-4">
+                            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800/80 border border-slate-700/60 shadow-sm">
+                              <div
+                                className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black shrink-0 ${
+                                  isMinha
+                                    ? 'bg-amber-400/20 text-amber-300 border border-amber-400/30'
+                                    : 'bg-sky-400/20 text-sky-300 border border-sky-400/30'
+                                }`}
+                              >
+                                {responsavel.charAt(0).toUpperCase()}
+                              </div>
+                              <span
+                                className={`text-xs font-semibold ${
+                                  isMinha ? 'text-amber-200' : 'text-slate-200'
+                                }`}
+                              >
+                                {responsavel}
                               </span>
+                            </div>
+                          </td>
+
+                          {/* Nome do Cliente */}
+                          <td className="py-3 px-4">
+                            <strong className="text-white text-xs block font-bold">{item.cliente_nome}</strong>
+                            {item.cliente_telefone && (
+                              <span className="text-[11px] text-slate-500 mt-0.5 block">{item.cliente_telefone}</span>
                             )}
-                          </div>
-                        </td>
+                          </td>
 
                         {/* Cidade */}
                         <td className="py-3 px-4 text-slate-300">
@@ -569,10 +650,10 @@ export default function ProposalDashboard({ user, onLogout, onViewProposal, onBa
 
                           </div>
                         </td>
-
                       </tr>
-                    ))}
-                  </tbody>
+                    );
+                  })}
+                </tbody>
                 </table>
               </div>
             </div>
