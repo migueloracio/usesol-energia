@@ -452,16 +452,24 @@ export default function ProposalDashboard({ user, onLogout, onViewProposal, onBa
                   </div>
 
                   {/* Métricas Técnicas e Financeiras em Destaque */}
-                  <div className="grid grid-cols-2 gap-2 bg-slate-950/80 border border-slate-800 rounded-xl p-2.5 text-xs">
+                  <div className="grid grid-cols-3 gap-2 bg-slate-950/80 border border-slate-800 rounded-xl p-2.5 text-xs">
                     <div>
+                      <span className="text-[10px] text-slate-500 block uppercase font-semibold">Conta de Luz</span>
+                      <strong className="text-amber-300 font-bold text-xs sm:text-sm">
+                        {Number(item.dados?.financeiro?.contaAtualMensal) > 0
+                          ? `R$ ${Number(item.dados.financeiro.contaAtualMensal).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                          : '—'}
+                      </strong>
+                    </div>
+                    <div className="text-center">
                       <span className="text-[10px] text-slate-500 block uppercase font-semibold">Potência</span>
-                      <strong className="text-white font-bold text-sm">
+                      <strong className="text-white font-bold text-xs sm:text-sm">
                         {item.potencia_kwp ? `${item.potencia_kwp} kWp` : '—'}
                       </strong>
                     </div>
                     <div className="text-right">
                       <span className="text-[10px] text-slate-500 block uppercase font-semibold">Investimento</span>
-                      <strong className="text-emerald-400 font-black text-sm">
+                      <strong className="text-emerald-400 font-black text-xs sm:text-sm">
                         {item.valor_investimento
                           ? `R$ ${Number(item.valor_investimento).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`
                           : '—'}
@@ -529,6 +537,7 @@ export default function ProposalDashboard({ user, onLogout, onViewProposal, onBa
                       <th className="py-3.5 px-4">Equipe</th>
                       <th className="py-3.5 px-4">Cliente</th>
                       <th className="py-3.5 px-4">Cidade</th>
+                      <th className="py-3.5 px-4">Conta de Luz</th>
                       <th className="py-3.5 px-4">Potência</th>
                       <th className="py-3.5 px-4">Investimento</th>
                       <th className="py-3.5 px-4">Data</th>
@@ -581,6 +590,13 @@ export default function ProposalDashboard({ user, onLogout, onViewProposal, onBa
                         {/* Cidade */}
                         <td className="py-3 px-4 text-slate-300">
                           {item.cliente_cidade || '—'}
+                        </td>
+
+                        {/* Conta de Luz */}
+                        <td className="py-3 px-4 font-semibold text-amber-300 whitespace-nowrap">
+                          {Number(item.dados?.financeiro?.contaAtualMensal) > 0
+                            ? `R$ ${Number(item.dados.financeiro.contaAtualMensal).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                            : '—'}
                         </td>
 
                         {/* Potência */}
